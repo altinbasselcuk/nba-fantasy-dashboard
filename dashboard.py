@@ -9,6 +9,7 @@ import webbrowser
 from datetime import datetime
 from pathlib import Path
 
+import nba_trends
 import sleeper_mcp
 
 
@@ -190,6 +191,15 @@ def _parse_season_totals_text(stats_text: str) -> dict[str, dict]:
     return out
 
 
+def _role_badge(d_min: float, d_usg: float) -> str:
+    score = (d_min * 1.2) + d_usg
+    if score >= 2.5 or (d_min >= 1.5 and d_usg >= 1.0):
+        return "🟢"
+    if score <= -2.5 or (d_min <= -1.5 and d_usg <= -1.0):
+        return "🔴"
+    return "🟡"
+
+
 def _parse_role_trends_text(trends_text: str) -> dict[str, dict]:
     """get_role_usage_trends ciktisindan MIN ve USG% trendlerini cikarir."""
     out: dict[str, dict] = {}
@@ -207,13 +217,7 @@ def _parse_role_trends_text(trends_text: str) -> dict[str, dict]:
             continue
         d_min = float(m.group("d_min"))
         d_usg = float(m.group("d_usg"))
-        score = (d_min * 1.2) + d_usg
-        if score >= 2.5 or (d_min >= 1.5 and d_usg >= 1.0):
-            badge = "🟢"
-        elif score <= -2.5 or (d_min <= -1.5 and d_usg <= -1.0):
-            badge = "🔴"
-        else:
-            badge = "🟡"
+        badge = _role_badge(d_min, d_usg)
 
         rec = {
             "name": m.group("name").strip(),
@@ -230,6 +234,22 @@ def _parse_role_trends_text(trends_text: str) -> dict[str, dict]:
         out[_norm_name(rec["name"])] = rec
 
     return out
+
+
+def _load_trend_cache(path: Path) -> tuple[dict, str]:
+    """Son basarili trend snapshot'ini okur. (veri, kayit_zamani) doner."""
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+        return dict(raw.get("data") or {}), str(raw.get("saved_at") or "?")
+    except (OSError, ValueError):
+        return {}, ""
+
+
+def _save_trend_cache(path: Path, data: dict, saved_at: str) -> None:
+    try:
+        path.write_text(json.dumps({"saved_at": saved_at, "data": data}, ensure_ascii=False), encoding="utf-8")
+    except OSError as exc:
+        print(f"UYARI: Trend cache yazilamadi: {exc}")
 
 
 def _parse_remaining_games_text(rem_text: str) -> dict[str, dict]:
@@ -356,6 +376,7 @@ def build_dashboard(
     as_of_date: str = "",
     username: str = "",
     league_id: str = "",
+    trend_source: str = "calculated",
 ) -> Path:
     username = (username or sleeper_mcp.DEFAULT_USERNAME).strip()
     league_id = str(league_id or sleeper_mcp.DEFAULT_LEAGUE_ID).strip()
@@ -365,16 +386,6 @@ def build_dashboard(
     all_roster, owners_order, roster_status = _parse_all_teams_roster_text(roster_txt)
     owner_to_idx = {ow: idx for idx, ow in enumerate(owners_order)}
 
-    include_names = ", ".join(dict.fromkeys(p["name"] for p in all_roster if p.get("name")))
-    trends_txt = _call_tool(
-        sleeper_mcp.get_role_usage_trends,
-        season="2026-27",
-        recent_games=3,
-        min_season_minutes=12.0,
-        limit=max(50, len(all_roster) + 10),
-        include_players=include_names,
-    )
-
     all_teams = sorted({p["team"] for p in all_roster if p.get("team") and p["team"] != "FA"})
     rem_txt = _call_tool(
         sleeper_mcp.get_remaining_games_this_week,
@@ -383,7 +394,70 @@ def build_dashboard(
     )
 
     season_map = _parse_season_totals_text(season_txt)
-    trends_map = _parse_role_trends_text(trends_txt)
+    out_path = Path(output_path)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path = out_path.with_name("trends_cache.json")
+    now_stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+    roster_keys = {_norm_name(p["name"]) for p in all_roster}
+
+    diag = ""
+    if trend_source == "official":
+        # Resmi NBA Stats (stats.nba.com); bulut IP'lerinde engellenebilir / zaman asimina ugrayabilir
+        include_names = ", ".join(dict.fromkeys(p["name"] for p in all_roster if p.get("name")))
+        trends_txt = _call_tool(
+            sleeper_mcp.get_role_usage_trends,
+            season="2026-27",
+            recent_games=3,
+            min_season_minutes=12.0,
+            limit=max(50, len(all_roster) + 10),
+            include_players=include_names,
+        )
+        live_trends = _parse_role_trends_text(trends_txt)
+        source_label = "resmi NBA Stats"
+        diag = (trends_txt or "").strip().replace("\n", " ")[:300]
+    else:
+        # cdn.nba.com box score'larindan hesaplanan trend (USG% = Basketball-Reference yontemi, resmi degil)
+        calc, info = nba_trends.build_trend_records(
+            cache_path=out_path.with_name("box_cache.json"),
+            recent_games=3,
+            include_keys=roster_keys,
+            norm_fn=_norm_name,
+            fp_fn=getattr(sleeper_mcp, "_calc_custom_sleeper_fp", None),
+        )
+        live_trends = {
+            k: {**v, "badge": _role_badge(v["d_min"], v["d_usg"])} for k, v in calc.items()
+        }
+        source_label = "hesaplanan, USG% BBRef yöntemi"
+        diag = (
+            f"fikstür={'ok' if info['schedule_ok'] else 'HATA'}, biten maç={info['final_games']}, "
+            f"yeni={info['fetched']}, başarısız={info['failed']}"
+        )
+
+    live_hit = len(roster_keys & live_trends.keys())
+    cached, cached_at = _load_trend_cache(cache_path)
+
+    if live_hit == 0:
+        print(f"UYARI: Canli trend verisi ALINAMADI (0/{len(roster_keys)}). Ayrinti: {diag!r}")
+
+    trends_map = dict(live_trends)
+    stale_hit = 0
+    for key, rec in cached.items():
+        if key in roster_keys and key not in trends_map:
+            trends_map[key] = rec
+            stale_hit += 1
+
+    if live_hit:
+        _save_trend_cache(cache_path, {**cached, **live_trends}, now_stamp)
+
+    total_keys = max(1, len(roster_keys))
+    if live_hit >= 0.5 * total_keys:
+        trend_status = f"Trend: {source_label} ({live_hit}/{total_keys} oyuncu)"
+    elif stale_hit:
+        trend_status = f"Trend: ESKİ veri ({cached_at}) — canlı {live_hit}/{total_keys}, eski {stale_hit}"
+    else:
+        trend_status = f"Trend: ALINAMADI — rol/ivme etkisiz ({live_hit}/{total_keys})"
+    print(trend_status + (f" | {diag}" if diag else ""))
+    roster_status = f"{roster_status} · {trend_status}"
     rem_map = _parse_remaining_games_text(rem_txt)
     pos_ranks = _compute_pos_ranks(list(season_map.values()))
 
@@ -519,6 +593,7 @@ def build_dashboard(
         pr_doc = (
             pr_tpl.replace("__LEAGUE_ID__", html.escape(str(sleeper_mcp.DEFAULT_LEAGUE_ID)))
             .replace("__GEN_TIME__", html.escape(gen_time))
+            .replace("__TREND_STATUS__", html.escape(trend_status))
             .replace("__TRADE_PLAYERS_JSON__", _json_for_script(trade_cards))
             .replace("__OWNER_NAMES_JSON__", _json_for_script(owners_order))
             .replace("__DASHBOARD_FILE__", html.escape(out_file.name))
@@ -534,10 +609,21 @@ if __name__ == "__main__":
     ap.add_argument("--username", default="", help="Sleeper kullanici adi (varsayilan: sleeper_mcp.DEFAULT_USERNAME)")
     ap.add_argument("--league-id", default="", help="Sleeper lig ID (varsayilan: sleeper_mcp.DEFAULT_LEAGUE_ID)")
     ap.add_argument("--as-of", default="", help="Kalan mac hesabi icin tarih (YYYY-MM-DD)")
+    ap.add_argument(
+        "--trend-source",
+        choices=["calculated", "official"],
+        default="calculated",
+        help="calculated: cdn.nba.com box score (USG%% BBRef yontemi, bulutta guvenli); official: stats.nba.com resmi USG_PCT",
+    )
     ap.add_argument("--no-open", action="store_true", help="Tarayicida acma")
     args = ap.parse_args()
 
-    generated = build_dashboard(as_of_date=args.as_of, username=args.username, league_id=args.league_id)
+    generated = build_dashboard(
+        as_of_date=args.as_of,
+        username=args.username,
+        league_id=args.league_id,
+        trend_source=args.trend_source,
+    )
     print(f"Dashboard olusturuldu: {generated}")
     if not args.no_open:
         webbrowser.open(generated.resolve().as_uri())
