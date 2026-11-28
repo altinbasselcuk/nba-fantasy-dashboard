@@ -1,0 +1,513 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sleeper NBA Fantasy — Trade Calculator</title>
+  <style>
+    :root {
+      --bg: #090d14;
+      --surface: #0f1520;
+      --card: #131b29;
+      --card-2: #182234;
+      --border: #243249;
+      --border-soft: rgba(255, 255, 255, 0.06);
+      --text: #eaf0f8;
+      --muted: #8b9db8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --out: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #111a2b 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    .container { max-width: 1420px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; }
+    .topbar .sub { color: var(--muted); font-size: 13px; }
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .nav-link:hover { border-color: var(--accent); }
+    .verdict-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+    @media (max-width: 900px) {
+      .verdict-banner { grid-template-columns: 1fr 1fr; }
+    }
+    .v-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .v-title { font-size: 19px; font-weight: 700; }
+    .v-num { font-size: 22px; font-weight: 700; }
+    .v-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .s-ok { color: var(--ok); }
+    .s-warn { color: var(--warn); }
+    .s-out { color: var(--out); }
+    .s-accent { color: var(--accent); }
+    .trade-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .trade-grid { grid-template-columns: 1fr; }
+    }
+    .side-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .side-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .side-head h2 { margin: 0; font-size: 16px; }
+    select, input[type="search"] {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    select:focus, input[type="search"]:focus { border-color: var(--accent); }
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .btn {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .player-pool {
+      max-height: 290px;
+      overflow-y: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pool-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+    }
+    .pool-meta { color: var(--muted); font-size: 11px; }
+    .btn-add {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-remove {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .selected-box {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .empty-msg { color: var(--muted); font-size: 12px; padding: 8px 2px; }
+    .formula-note {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>Lig Trade Calculator</h1>
+        <div class="sub">Lig ID: __LEAGUE_ID__ · Guncelleme: __GEN_TIME__ · 1v1 ve Cok Oyunculu Takas Analizi</div>
+      </div>
+      <a class="nav-link" href="__DASHBOARD_FILE__">Kadro Kartlarina Don</a>
+    </header>
+
+    <section class="verdict-banner">
+      <div>
+        <span class="v-label">Takas Degerlendirmesi</span>
+        <div class="v-title" id="verdictTitle">Oyuncu Secin</div>
+        <div class="v-sub" id="verdictSub">Her iki taraftan oyuncu ekleyerek dengeli olup olmadigini test edin.</div>
+      </div>
+      <div>
+        <span class="v-label">Takim A Alacagi Deger (TV)</span>
+        <div class="v-num s-accent" id="valA">0.0</div>
+        <div class="v-sub" id="subA">0 oyuncu</div>
+      </div>
+      <div>
+        <span class="v-label">Takim B Alacagi Deger (TV)</span>
+        <div class="v-num s-accent" id="valB">0.0</div>
+        <div class="v-sub" id="subB">0 oyuncu</div>
+      </div>
+      <div>
+        <span class="v-label">Net Fark</span>
+        <div class="v-num" id="valDiff">0.0 (0.0%)</div>
+        <div class="v-sub" id="subDiff">Esit</div>
+      </div>
+    </section>
+
+    <section class="trade-grid">
+      <div class="side-panel">
+        <div class="side-head">
+          <h2>Takim A (Verecegi Oyuncular)</h2>
+          <select id="teamASelect"></select>
+        </div>
+        <div class="controls-row">
+          <input type="search" id="searchA" placeholder="Oyuncu veya pozisyon ara..." />
+          <button type="button" class="btn" id="clearA">Temizle</button>
+        </div>
+        <div class="player-pool" id="poolA"></div>
+        <div class="selected-box">
+          <span class="v-label">Takim A'nin Verecegi Liste -> Takim B'ye Gider</span>
+          <div id="pickedA"></div>
+        </div>
+      </div>
+
+      <div class="side-panel">
+        <div class="side-head">
+          <h2>Takim B (Verecegi Oyuncular)</h2>
+          <select id="teamBSelect"></select>
+        </div>
+        <div class="controls-row">
+          <input type="search" id="searchB" placeholder="Oyuncu veya pozisyon ara..." />
+          <button type="button" class="btn" id="clearB">Temizle</button>
+        </div>
+        <div class="player-pool" id="poolB"></div>
+        <div class="selected-box">
+          <span class="v-label">Takim B'nin Verecegi Liste -> Takim A'ya Gider</span>
+          <div id="pickedB"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="formula-note">
+      <strong>Algoritma Ozeti:</strong> Oyuncu Degeri (TV), <code>0.60 * Yakin FP/G + 0.40 * Sezon FP/G</code> temel uretimini;
+      haftalik kalan mac (<code>3</code> mac bazli), son 3 mac dakika/kullanim ivmesi (<code>d_min</code>, <code>d_usg</code>) ve
+      sakatlik durumu (<code>Healthy</code>, <code>GTD/Uyari</code>, <code>OUT</code>) carpaniyla agirlandirir. Coklu oyuncu takaslarinda
+      fazla slot acan tarafa hafif konsolidasyon bonusu yansitilir.
+    </div>
+  </div>
+  <script>
+    (() => {
+      const PLAYERS = __TRADE_PLAYERS_JSON__;
+      const OWNERS = __OWNER_NAMES_JSON__;
+
+      let pickedA = new Set();
+      let pickedB = new Set();
+
+      const teamASelect = document.getElementById("teamASelect");
+      const teamBSelect = document.getElementById("teamBSelect");
+      const searchA = document.getElementById("searchA");
+      const searchB = document.getElementById("searchB");
+      const poolA = document.getElementById("poolA");
+      const poolB = document.getElementById("poolB");
+      const pickedAEl = document.getElementById("pickedA");
+      const pickedBEl = document.getElementById("pickedB");
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function healthFactor(inj) {
+        const low = (inj || "Healthy").trim().toLowerCase();
+        if (low === "healthy") return 1.0;
+        if (low === "out" || low === "o" || low.startsWith("out") || low.split(/\s+/).includes("out")) {
+          return 0.62;
+        }
+        return 0.88;
+      }
+
+      function calcPlayerTV(p) {
+        const seasFp = Number(p.fp_pg || 0);
+        const recFp = Number(p.rec_fp ?? seasFp);
+        const baseFp = (0.60 * recFp) + (0.40 * seasFp);
+
+        const remGames = Number(p.rem_count || 0);
+        const schedFactor = clamp(1 + 0.06 * (remGames - 3), 0.82, 1.18);
+
+        const dMin = Number(p.d_min || 0);
+        const dUsg = Number(p.d_usg || 0);
+        const trendFactor = clamp(1 + (0.015 * dMin) + (0.01 * dUsg), 0.90, 1.12);
+
+        const hpFactor = healthFactor(p.inj);
+        const starBonus = baseFp >= 42 ? 1.06 : (baseFp >= 32 ? 1.03 : 1.0);
+
+        return Number((baseFp * schedFactor * trendFactor * hpFactor * starBonus).toFixed(1));
+      }
+
+      function esc(v) {
+        return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function populateTeamSelects() {
+        teamASelect.innerHTML = '<option value="ALL">Tum Lig Oyuncular</option>';
+        teamBSelect.innerHTML = '<option value="ALL">Tum Lig Oyuncular</option>';
+
+        OWNERS.forEach((ow, idx) => {
+          const optA = document.createElement("option");
+          optA.value = String(idx);
+          optA.textContent = ow;
+          teamASelect.appendChild(optA);
+
+          const optB = document.createElement("option");
+          optB.value = String(idx);
+          optB.textContent = ow;
+          teamBSelect.appendChild(optB);
+        });
+
+        teamASelect.value = OWNERS.length > 0 ? "0" : "ALL";
+        teamBSelect.value = OWNERS.length > 1 ? "1" : "ALL";
+      }
+
+      function renderPool(side) {
+        const isA = side === "A";
+        const selVal = (isA ? teamASelect.value : teamBSelect.value) || "ALL";
+        const q = ((isA ? searchA.value : searchB.value) || "").trim().toLowerCase();
+        const pickedSet = isA ? pickedA : pickedB;
+        const container = isA ? poolA : poolB;
+
+        const filtered = PLAYERS.filter((p) => {
+          const ownerOk = selVal === "ALL" || String(p.owner_idx) === selVal;
+          if (!ownerOk) return false;
+          if (!q) return true;
+          return (
+            (p.name || "").toLowerCase().includes(q) ||
+            (p.pos || "").toLowerCase().includes(q) ||
+            (p.team || "").toLowerCase().includes(q)
+          );
+        });
+
+        container.innerHTML = "";
+        if (!filtered.length) {
+          container.innerHTML = '<div class="empty-msg">Eslesen oyuncu bulunamadi.</div>';
+          return;
+        }
+
+        filtered.forEach((p) => {
+          const tv = calcPlayerTV(p);
+          const already = pickedSet.has(p.id);
+          const row = document.createElement("div");
+          row.className = "pool-row";
+          row.innerHTML = `
+            <div>
+              <strong>${esc(p.name)}</strong> <span class="pool-meta">(${esc(p.pos)} · ${esc(p.team)} · ${esc(p.inj)})</span>
+              <div class="pool-meta">FP/G: ${Number(p.fp_pg || 0).toFixed(1)} · Yakin: ${Number(p.rec_fp ?? p.fp_pg ?? 0).toFixed(1)} · Kalan: ${p.rem_count || 0} mac</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong class="s-accent">${tv.toFixed(1)}</strong>
+              <button type="button" class="btn-add" ${already ? "disabled" : ""}>${already ? "Eklendi" : "+ Ekle"}</button>
+            </div>
+          `;
+          const btn = row.querySelector("button");
+          btn.addEventListener("click", () => {
+            if (isA) pickedA.add(p.id);
+            else pickedB.add(p.id);
+            refreshAll();
+          });
+          container.appendChild(row);
+        });
+      }
+
+      function renderPicked(side) {
+        const isA = side === "A";
+        const pickedSet = isA ? pickedA : pickedB;
+        const container = isA ? pickedAEl : pickedBEl;
+        const items = PLAYERS.filter((p) => pickedSet.has(p.id));
+
+        container.innerHTML = "";
+        if (!items.length) {
+          container.innerHTML = '<div class="empty-msg">Henuz oyuncu secilmedi.</div>';
+          return;
+        }
+
+        items.forEach((p) => {
+          const tv = calcPlayerTV(p);
+          const row = document.createElement("div");
+          row.className = "pool-row";
+          row.innerHTML = `
+            <div>
+              <strong>${esc(p.name)}</strong> <span class="pool-meta">(${esc(p.pos)} · ${esc(p.team)})</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong class="s-accent">${tv.toFixed(1)} TV</strong>
+              <button type="button" class="btn-remove">Cikar</button>
+            </div>
+          `;
+          row.querySelector("button").addEventListener("click", () => {
+            pickedSet.delete(p.id);
+            refreshAll();
+          });
+          container.appendChild(row);
+        });
+      }
+
+      function updateVerdict() {
+        const listA = PLAYERS.filter((p) => pickedA.has(p.id));
+        const listB = PLAYERS.filter((p) => pickedB.has(p.id));
+
+        const rawA = listA.reduce((acc, p) => acc + calcPlayerTV(p), 0);
+        const rawB = listB.reduce((acc, p) => acc + calcPlayerTV(p), 0);
+
+        const slotDelta = listB.length - listA.length;
+        const gainA = Number((rawB + (slotDelta > 0 ? slotDelta * 1.5 : 0)).toFixed(1));
+        const gainB = Number((rawA + (slotDelta < 0 ? Math.abs(slotDelta) * 1.5 : 0)).toFixed(1));
+
+        document.getElementById("valA").textContent = gainA.toFixed(1);
+        document.getElementById("subA").textContent = `${listB.length} oyuncu geliyor`;
+        document.getElementById("valB").textContent = gainB.toFixed(1);
+        document.getElementById("subB").textContent = `${listA.length} oyuncu geliyor`;
+
+        const verdictTitle = document.getElementById("verdictTitle");
+        const verdictSub = document.getElementById("verdictSub");
+        const valDiff = document.getElementById("valDiff");
+        const subDiff = document.getElementById("subDiff");
+
+        if (!listA.length && !listB.length) {
+          verdictTitle.textContent = "Oyuncu Secin";
+          verdictSub.textContent = "Her iki taraftan oyuncu ekleyerek dengeli olup olmadigini test edin.";
+          valDiff.textContent = "0.0 (0.0%)";
+          valDiff.className = "v-num";
+          subDiff.textContent = "Esit";
+          return;
+        }
+
+        const diff = Number((gainA - gainB).toFixed(1));
+        const maxVal = Math.max(gainA, gainB, 1);
+        const pct = (Math.abs(diff) / maxVal) * 100;
+
+        valDiff.textContent = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)} (${pct.toFixed(1)}%)`;
+
+        if (pct <= 7.0) {
+          verdictTitle.textContent = "Dengeli Takas (Fair)";
+          verdictTitle.className = "v-title s-ok";
+          valDiff.className = "v-num s-ok";
+          verdictSub.textContent = "Iki tarafin aldigi toplam deger birbirine cok yakin.";
+          subDiff.textContent = "Dengeli aralik (<= %7)";
+        } else if (diff > 0) {
+          verdictTitle.textContent = pct <= 18.0 ? "Takim A Icin Hafif Avantajli" : "Takim A Acik Ara Kazancili";
+          verdictTitle.className = "v-title s-accent";
+          valDiff.className = "v-num s-accent";
+          verdictSub.textContent = `Takim A, Takim B'ye gore +${diff.toFixed(1)} TV daha fazla deger aliyor.`;
+          subDiff.textContent = "Avantaj Takim A'da";
+        } else {
+          verdictTitle.textContent = pct <= 18.0 ? "Takim B Icin Hafif Avantajli" : "Takim B Acik Ara Kazancili";
+          verdictTitle.className = "v-title s-warn";
+          valDiff.className = "v-num s-warn";
+          verdictSub.textContent = `Takim B, Takim A'ya gore +${Math.abs(diff).toFixed(1)} TV daha fazla deger aliyor.`;
+          subDiff.textContent = "Avantaj Takim B'de";
+        }
+      }
+
+      function refreshAll() {
+        renderPool("A");
+        renderPool("B");
+        renderPicked("A");
+        renderPicked("B");
+        updateVerdict();
+      }
+
+      teamASelect.addEventListener("change", () => renderPool("A"));
+      teamBSelect.addEventListener("change", () => renderPool("B"));
+      searchA.addEventListener("input", () => renderPool("A"));
+      searchB.addEventListener("input", () => renderPool("B"));
+      document.getElementById("clearA").addEventListener("click", () => {
+        pickedA.clear();
+        refreshAll();
+      });
+      document.getElementById("clearB").addEventListener("click", () => {
+        pickedB.clear();
+        refreshAll();
+      });
+
+      populateTeamSelects();
+      refreshAll();
+    })();
+  </script>
+</body>
+</html>

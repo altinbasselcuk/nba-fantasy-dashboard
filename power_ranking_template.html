@@ -1,0 +1,207 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sleeper NBA Fantasy — Power Ranking</title>
+  <style>
+    :root {
+      --bg: #090d14;
+      --surface: #0f1520;
+      --card: #131b29;
+      --card-2: #182234;
+      --border: #243249;
+      --border-soft: rgba(255, 255, 255, 0.06);
+      --text: #eaf0f8;
+      --muted: #8b9db8;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #111a2b 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    .container { max-width: 1420px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; }
+    .topbar .sub { color: var(--muted); font-size: 13px; }
+    .nav-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .nav-link:hover { border-color: var(--accent); }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border-soft);
+      white-space: nowrap;
+    }
+    th {
+      background: var(--card-2);
+      color: var(--muted);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      border-bottom: 1px solid var(--border);
+    }
+    .rank-pill {
+      display: inline-block;
+      min-width: 34px;
+      text-align: center;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .rank-1 { color: #fde047; border-color: rgba(250, 204, 21, 0.45); background: rgba(250, 204, 21, 0.12); }
+    .rank-2 { color: #e2e8f0; border-color: rgba(226, 232, 240, 0.35); background: rgba(226, 232, 240, 0.08); }
+    .rank-3 { color: #fdba74; border-color: rgba(251, 146, 60, 0.35); background: rgba(251, 146, 60, 0.1); }
+    .s-accent { color: var(--accent); font-weight: 700; }
+    .formula-note {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>Lig Power Ranking</h1>
+        <div class="sub">Lig ID: __LEAGUE_ID__ · Guncelleme: __GEN_TIME__ · Kalan mac, sakatlik ve slot agirligi haric</div>
+      </div>
+      <div class="nav-group">
+        <a class="nav-link" href="__DASHBOARD_FILE__">Kadro Kartlarina Don</a>
+        <a class="nav-link" href="trade_calculator.html" target="_blank" rel="noopener">Trade Calculator</a>
+      </div>
+    </header>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Sira</th>
+            <th>Takim</th>
+            <th>Power Score</th>
+            <th>Ort. FP/G</th>
+            <th>Yakin FP/G</th>
+            <th>En Guclu Oyuncu</th>
+          </tr>
+        </thead>
+        <tbody id="rankingBody"></tbody>
+      </table>
+    </section>
+
+    <div class="formula-note">
+      <strong>Power Ranking Formulu:</strong> Her oyuncu icin <code>BaseFP = 0.60 * Yakin FP/G + 0.40 * Sezon FP/G</code> hesaplanir ve
+      son 3 mac <code>d_min</code> ve <code>d_usg</code> ivme carpani (<code>0.90 - 1.12</code>) uygulanir.
+      Kalan mac, sakatlik durumu ve slot agirligi olmadan kadrodaki tum oyuncularin puanlari toplanir.
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const PLAYERS = __TRADE_PLAYERS_JSON__;
+      const OWNERS = __OWNER_NAMES_JSON__;
+
+      function esc(v) {
+        return String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function calcPlayerPower(p) {
+        const seasFp = Number(p.fp_pg || 0);
+        const recFp = Number(p.rec_fp ?? seasFp);
+        const baseFp = (0.60 * recFp) + (0.40 * seasFp);
+
+        const dMin = Number(p.d_min || 0);
+        const dUsg = Number(p.d_usg || 0);
+        const trendFactor = clamp(1 + (0.015 * dMin) + (0.01 * dUsg), 0.90, 1.12);
+
+        return Number((baseFp * trendFactor).toFixed(2));
+      }
+
+      const tbody = document.getElementById("rankingBody");
+      const teamRows = OWNERS.map((owner, idx) => {
+        const roster = PLAYERS.filter((p) => Number(p.owner_idx) === idx);
+        const scored = roster
+          .map((p) => ({ player: p, power: calcPlayerPower(p) }))
+          .sort((a, b) => b.power - a.power);
+
+        const powerScore = Number(scored.reduce((acc, item) => acc + item.power, 0).toFixed(1));
+
+        const avgFp = roster.length
+          ? (roster.reduce((acc, p) => acc + Number(p.fp_pg || 0), 0) / roster.length).toFixed(1)
+          : "0.0";
+
+        const avgRecFp = roster.length
+          ? (roster.reduce((acc, p) => acc + Number(p.rec_fp ?? p.fp_pg ?? 0), 0) / roster.length).toFixed(1)
+          : "0.0";
+
+        const topPlayer = scored.length
+          ? `${scored[0].player.name} (${scored[0].power.toFixed(1)})`
+          : "-";
+
+        return { owner, idx, powerScore, avgFp, avgRecFp, topPlayer };
+      }).sort((a, b) => b.powerScore - a.powerScore);
+
+      tbody.innerHTML = "";
+      teamRows.forEach((row, i) => {
+        const rank = i + 1;
+        const rankCls = rank === 1 ? "rank-1" : (rank === 2 ? "rank-2" : (rank === 3 ? "rank-3" : ""));
+        const tr = document.createElement("tr");
+
+        tr.innerHTML = `
+          <td><span class="rank-pill ${rankCls}">#${rank}</span></td>
+          <td><strong>${esc(row.owner)}</strong></td>
+          <td><span class="s-accent">${row.powerScore.toFixed(1)}</span></td>
+          <td>${row.avgFp}</td>
+          <td>${row.avgRecFp}</td>
+          <td>${esc(row.topPlayer)}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,511 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Goldenstein3 — NBA Fantasy Trade Calculator</title>
+  <style>
+    :root {
+      --bg: #090d14;
+      --surface: #0f1520;
+      --card: #131b29;
+      --card-2: #182234;
+      --border: #243249;
+      --border-soft: rgba(255, 255, 255, 0.06);
+      --text: #eaf0f8;
+      --muted: #8b9db8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --out: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: Inter, system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top, #111a2b 0%, var(--bg) 55%);
+      color: var(--text);
+    }
+    .container { max-width: 1420px; margin: 0 auto; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar h1 { margin: 0 0 4px; font-size: 22px; letter-spacing: -0.02em; }
+    .topbar .sub { color: var(--muted); font-size: 13px; }
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      text-decoration: none;
+      color: var(--text);
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .nav-link:hover { border-color: var(--accent); }
+    .verdict-banner {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: 1.4fr 1fr 1fr 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+    @media (max-width: 900px) {
+      .verdict-banner { grid-template-columns: 1fr 1fr; }
+    }
+    .v-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      display: block;
+      margin-bottom: 4px;
+    }
+    .v-title { font-size: 19px; font-weight: 700; }
+    .v-num { font-size: 22px; font-weight: 700; }
+    .v-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .s-ok { color: var(--ok); }
+    .s-warn { color: var(--warn); }
+    .s-out { color: var(--out); }
+    .s-accent { color: var(--accent); }
+    .trade-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+    }
+    @media (max-width: 960px) {
+      .trade-grid { grid-template-columns: 1fr; }
+    }
+    .side-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .side-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+    .side-head h2 { margin: 0; font-size: 16px; }
+    select, input[type="search"] {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+    }
+    select:focus, input[type="search"]:focus { border-color: var(--accent); }
+    .controls-row {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 8px;
+    }
+    .btn {
+      background: var(--card-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .player-pool {
+      max-height: 290px;
+      overflow-y: auto;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      background: var(--surface);
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .pool-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      background: var(--card);
+      border: 1px solid var(--border-soft);
+      font-size: 12px;
+    }
+    .pool-meta { color: var(--muted); font-size: 11px; }
+    .btn-add {
+      background: rgba(56, 189, 248, 0.14);
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-remove {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 6px;
+      padding: 4px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .selected-box {
+      border-top: 1px solid var(--border);
+      padding-top: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .empty-msg { color: var(--muted); font-size: 12px; padding: 8px 2px; }
+    .formula-note {
+      margin-top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div>
+        <h1>Goldenstein3 — Trade Calculator</h1>
+        <div class="sub">Lig ID: 1415365306716622848 · Guncelleme: 2026-11-27 21:04 · 1v1 ve Cok Oyunculu Takas Analizi</div>
+      </div>
+      <a class="nav-link" href="dashboard.html">Kadro Kartlarina Don</a>
+    </header>
+
+    <section class="verdict-banner">
+      <div>
+        <span class="v-label">Takas Degerlendirmesi</span>
+        <div class="v-title" id="verdictTitle">Oyuncu Secin</div>
+        <div class="v-sub" id="verdictSub">Her iki taraftan oyuncu ekleyerek dengeli olup olmadigini test edin.</div>
+      </div>
+      <div>
+        <span class="v-label">Takim A Alacagi Deger (TV)</span>
+        <div class="v-num s-accent" id="valA">0.0</div>
+        <div class="v-sub" id="subA">0 oyuncu</div>
+      </div>
+      <div>
+        <span class="v-label">Takim B Alacagi Deger (TV)</span>
+        <div class="v-num s-accent" id="valB">0.0</div>
+        <div class="v-sub" id="subB">0 oyuncu</div>
+      </div>
+      <div>
+        <span class="v-label">Net Fark</span>
+        <div class="v-num" id="valDiff">0.0 (0.0%)</div>
+        <div class="v-sub" id="subDiff">Esit</div>
+      </div>
+    </section>
+
+    <section class="trade-grid">
+      <div class="side-panel">
+        <div class="side-head">
+          <h2>Takim A (Verecegi Oyuncular)</h2>
+          <select id="teamASelect"></select>
+        </div>
+        <div class="controls-row">
+          <input type="search" id="searchA" placeholder="Oyuncu veya pozisyon ara..." />
+          <button type="button" class="btn" id="clearA">Temizle</button>
+        </div>
+        <div class="player-pool" id="poolA"></div>
+        <div class="selected-box">
+          <span class="v-label">Takim A'nin Verecegi Liste -> Takim B'ye Gider</span>
+          <div id="pickedA"></div>
+        </div>
+      </div>
+
+      <div class="side-panel">
+        <div class="side-head">
+          <h2>Takim B (Verecegi Oyuncular)</h2>
+          <select id="teamBSelect"></select>
+        </div>
+        <div class="controls-row">
+          <input type="search" id="searchB" placeholder="Oyuncu veya pozisyon ara..." />
+          <button type="button" class="btn" id="clearB">Temizle</button>
+        </div>
+        <div class="player-pool" id="poolB"></div>
+        <div class="selected-box">
+          <span class="v-label">Takim B'nin Verecegi Liste -> Takim A'ya Gider</span>
+          <div id="pickedB"></div>
+        </div>
+      </div>
+    </section>
+
+    <div class="formula-note">
+      <strong>Algoritma Ozeti:</strong> Oyuncu Degeri (TV), <code>0.60 * Yakin FP/G + 0.40 * Sezon FP/G</code> temel uretimini;
+      haftalik kalan mac (<code>3</code> mac bazli), son 3 mac dakika/kullanim ivmesi (<code>d_min</code>, <code>d_usg</code>) ve
+      sakatlik durumu (<code>Healthy</code>, <code>GTD/Uyari</code>, <code>OUT</code>) carpaniyla agirlandirir. Coklu oyuncu takaslarinda
+      fazla slot acan tarafa hafif konsolidasyon bonusu yansitilir.
+    </div>
+  </div>
+  <script>
+    (() => {
+      const PLAYERS = [{"id": "3:luka dončić:0", "name": "Luka Dončić", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PG", "team": "LAL", "inj": "Healthy", "fp_pg": 34.84, "rec_fp": 23.83, "d_min": -0.9, "d_usg": -1.6, "rem_count": 2}, {"id": "1:anthony edwards:1", "name": "Anthony Edwards", "owner": "dorukadam", "owner_idx": 1, "pos": "PG/SG", "team": "MIN", "inj": "Out", "fp_pg": 29.88, "rec_fp": 29.88, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "9:tyrese haliburton:2", "name": "Tyrese Haliburton", "owner": "stretcher20", "owner_idx": 9, "pos": "PG/SG", "team": "IND", "inj": "Out", "fp_pg": 28.88, "rec_fp": 28.88, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "5:cooper flagg:3", "name": "Cooper Flagg", "owner": "Styx1234", "owner_idx": 5, "pos": "PG/SF/SG", "team": "DAL", "inj": "Healthy", "fp_pg": 28.29, "rec_fp": 24.83, "d_min": -0.4, "d_usg": 2.4, "rem_count": 1}, {"id": "4:cade cunningham:4", "name": "Cade Cunningham", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG", "team": "DET", "inj": "Out", "fp_pg": 28.0, "rec_fp": 23.5, "d_min": -0.4, "d_usg": -2.4, "rem_count": 2}, {"id": "5:shai gilgeous-alexander:5", "name": "Shai Gilgeous-Alexander", "owner": "Styx1234", "owner_idx": 5, "pos": "PG", "team": "OKC", "inj": "Healthy", "fp_pg": 27.56, "rec_fp": 30.5, "d_min": 3.7, "d_usg": 1.6, "rem_count": 1}, {"id": "9:jamal murray:6", "name": "Jamal Murray", "owner": "stretcher20", "owner_idx": 9, "pos": "PG", "team": "DEN", "inj": "Healthy", "fp_pg": 27.09, "rec_fp": 26.0, "d_min": 1.9, "d_usg": -1.4, "rem_count": 2}, {"id": "5:lebron james:7", "name": "LeBron James", "owner": "Styx1234", "owner_idx": 5, "pos": "PF/PG/SF", "team": "PHI", "inj": "Healthy", "fp_pg": 24.83, "rec_fp": 28.83, "d_min": 0.8, "d_usg": -0.3, "rem_count": 2}, {"id": "4:donovan mitchell:8", "name": "Donovan Mitchell", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG/SG", "team": "CLE", "inj": "Healthy", "fp_pg": 24.75, "rec_fp": 25.0, "d_min": -0.1, "d_usg": 2.1, "rem_count": 1}, {"id": "0:tyrese maxey:9", "name": "Tyrese Maxey", "owner": "ouzben", "owner_idx": 0, "pos": "PG", "team": "PHI", "inj": "Healthy", "fp_pg": 24.53, "rec_fp": 19.0, "d_min": -0.1, "d_usg": -0.4, "rem_count": 2}, {"id": "2:dyson daniels:10", "name": "Dyson Daniels", "owner": "Batkan", "owner_idx": 2, "pos": "PG/SF/SG", "team": "ATL", "inj": "Healthy", "fp_pg": 24.35, "rec_fp": 29.17, "d_min": 5.3, "d_usg": -0.8, "rem_count": 2}, {"id": "2:stephen curry:11", "name": "Stephen Curry", "owner": "Batkan", "owner_idx": 2, "pos": "PG", "team": "GSW", "inj": "Out", "fp_pg": 24.35, "rec_fp": 24.35, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "6:jalen brunson:12", "name": "Jalen Brunson", "owner": "chokomania76ers", "owner_idx": 6, "pos": "PG", "team": "NYK", "inj": "Healthy", "fp_pg": 23.81, "rec_fp": 21.0, "d_min": 0.4, "d_usg": 0.1, "rem_count": 2}, {"id": "2:darius acuff jr.:13", "name": "Darius Acuff Jr.", "owner": "Batkan", "owner_idx": 2, "pos": "PG/SG", "team": "SAC", "inj": "Healthy", "fp_pg": 22.97, "rec_fp": 18.33, "d_min": -0.4, "d_usg": -4.0, "rem_count": 1}, {"id": "9:davion mitchell:14", "name": "Davion Mitchell", "owner": "stretcher20", "owner_idx": 9, "pos": "PG", "team": "MIA", "inj": "Healthy", "fp_pg": 22.82, "rec_fp": 18.67, "d_min": 0.8, "d_usg": 0.9, "rem_count": 2}, {"id": "3:ty jerome:15", "name": "Ty Jerome", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PG/SG", "team": "MEM", "inj": "Healthy", "fp_pg": 22.71, "rec_fp": 24.83, "d_min": -2.5, "d_usg": 2.6, "rem_count": 2}, {"id": "3:kyrie irving:16", "name": "Kyrie Irving", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PG/SG", "team": "DAL", "inj": "Healthy", "fp_pg": 22.7, "rec_fp": 21.33, "d_min": 1.3, "d_usg": -1.2, "rem_count": 1}, {"id": "0:tyler herro:17", "name": "Tyler Herro", "owner": "ouzben", "owner_idx": 0, "pos": "PG/SG", "team": "MIL", "inj": "Healthy", "fp_pg": 21.94, "rec_fp": 34.33, "d_min": 6.4, "d_usg": 2.9, "rem_count": 2}, {"id": "5:devin booker:18", "name": "Devin Booker", "owner": "Styx1234", "owner_idx": 5, "pos": "PG/SG", "team": "PHX", "inj": "Healthy", "fp_pg": 21.68, "rec_fp": 20.17, "d_min": 4.1, "d_usg": 0.1, "rem_count": 2}, {"id": "3:trae young:19", "name": "Trae Young", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PG", "team": "WAS", "inj": "Healthy", "fp_pg": 21.66, "rec_fp": 22.33, "d_min": -2.1, "d_usg": -3.3, "rem_count": 1}, {"id": "6:stephon castle:20", "name": "Stephon Castle", "owner": "chokomania76ers", "owner_idx": 6, "pos": "PG/SF/SG", "team": "SAS", "inj": "Healthy", "fp_pg": 21.39, "rec_fp": 25.0, "d_min": 3.3, "d_usg": 1.6, "rem_count": 2}, {"id": "1:vj edgecombe:21", "name": "VJ Edgecombe", "owner": "dorukadam", "owner_idx": 1, "pos": "PG/SG", "team": "PHI", "inj": "Healthy", "fp_pg": 21.36, "rec_fp": 23.0, "d_min": 1.8, "d_usg": 0.9, "rem_count": 2}, {"id": "8:james harden:22", "name": "James Harden", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "PG", "team": "CLE", "inj": "Healthy", "fp_pg": 21.31, "rec_fp": 25.17, "d_min": 3.8, "d_usg": 9.3, "rem_count": 1}, {"id": "8:austin reaves:23", "name": "Austin Reaves", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "PG/SG", "team": "LAL", "inj": "GTD", "fp_pg": 21.21, "rec_fp": 21.21, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "8:keyonte george:24", "name": "Keyonte George", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "PG/SG", "team": "UTA", "inj": "Healthy", "fp_pg": 21.19, "rec_fp": 15.83, "d_min": -1.2, "d_usg": -3.8, "rem_count": 2}, {"id": "9:anthony black:25", "name": "Anthony Black", "owner": "stretcher20", "owner_idx": 9, "pos": "PG/SF/SG", "team": "ORL", "inj": "Healthy", "fp_pg": 20.96, "rec_fp": 16.0, "d_min": 0.4, "d_usg": -1.2, "rem_count": 2}, {"id": "1:amen thompson:26", "name": "Amen Thompson", "owner": "dorukadam", "owner_idx": 1, "pos": "PG/SF/SG", "team": "HOU", "inj": "Healthy", "fp_pg": 20.94, "rec_fp": 21.5, "d_min": -2.7, "d_usg": 3.7, "rem_count": 1}, {"id": "5:lamelo ball:27", "name": "LaMelo Ball", "owner": "Styx1234", "owner_idx": 5, "pos": "PG", "team": "MIN", "inj": "GTD", "fp_pg": 20.79, "rec_fp": 21.0, "d_min": 1.7, "d_usg": -2.8, "rem_count": 2}, {"id": "5:dylan harper:28", "name": "Dylan Harper", "owner": "Styx1234", "owner_idx": 5, "pos": "PG/SF/SG", "team": "SAS", "inj": "GTD", "fp_pg": 20.77, "rec_fp": 20.77, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "6:immanuel quickley:29", "name": "Immanuel Quickley", "owner": "chokomania76ers", "owner_idx": 6, "pos": "PG/SG", "team": "TOR", "inj": "Healthy", "fp_pg": 20.5, "rec_fp": 19.0, "d_min": 0.9, "d_usg": 4.2, "rem_count": 2}, {"id": "7:nickeil alexander-walker:30", "name": "Nickeil Alexander-Walker", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PG/SF/SG", "team": "ATL", "inj": "Healthy", "fp_pg": 20.44, "rec_fp": 18.67, "d_min": -0.9, "d_usg": 0.8, "rem_count": 2}, {"id": "7:josh giddey:31", "name": "Josh Giddey", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PG/SG", "team": "CHI", "inj": "Healthy", "fp_pg": 20.42, "rec_fp": 28.17, "d_min": 3.9, "d_usg": 2.5, "rem_count": 1}, {"id": "6:jeremiah fears:32", "name": "Jeremiah Fears", "owner": "chokomania76ers", "owner_idx": 6, "pos": "PG/SG", "team": "NOP", "inj": "Healthy", "fp_pg": 19.53, "rec_fp": 23.5, "d_min": 6.7, "d_usg": 0.0, "rem_count": 2}, {"id": "9:damian lillard:33", "name": "Damian Lillard", "owner": "stretcher20", "owner_idx": 9, "pos": "PG/SG", "team": "POR", "inj": "Healthy", "fp_pg": 19.28, "rec_fp": 21.17, "d_min": 1.8, "d_usg": 0.7, "rem_count": 2}, {"id": "4:desmond bane:34", "name": "Desmond Bane", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG/SF/SG", "team": "ORL", "inj": "Healthy", "fp_pg": 19.25, "rec_fp": 21.17, "d_min": -2.2, "d_usg": 1.2, "rem_count": 2}, {"id": "0:brandin podziemski:35", "name": "Brandin Podziemski", "owner": "ouzben", "owner_idx": 0, "pos": "PG/SG", "team": "GSW", "inj": "Healthy", "fp_pg": 19.16, "rec_fp": 15.5, "d_min": 1.4, "d_usg": -0.1, "rem_count": 2}, {"id": "2:darryn peterson:36", "name": "Darryn Peterson", "owner": "Batkan", "owner_idx": 2, "pos": "PG/SG", "team": "UTA", "inj": "Healthy", "fp_pg": 19.05, "rec_fp": 19.17, "d_min": -1.8, "d_usg": 2.1, "rem_count": 2}, {"id": "8:ayo dosunmu:37", "name": "Ayo Dosunmu", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "PG/SG", "team": "MIN", "inj": "Healthy", "fp_pg": 18.89, "rec_fp": 16.83, "d_min": 1.1, "d_usg": 1.0, "rem_count": 2}, {"id": "6:fred vanvleet:38", "name": "Fred VanVleet", "owner": "chokomania76ers", "owner_idx": 6, "pos": "PG", "team": "HOU", "inj": "Healthy", "fp_pg": 18.81, "rec_fp": 19.33, "d_min": 2.1, "d_usg": 1.3, "rem_count": 1}, {"id": "7:darius garland:39", "name": "Darius Garland", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PG", "team": "LAC", "inj": "Healthy", "fp_pg": 18.32, "rec_fp": 16.0, "d_min": -1.0, "d_usg": -3.5, "rem_count": 2}, {"id": "7:dejounte murray:40", "name": "Dejounte Murray", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PG/SG", "team": "NOP", "inj": "Out", "fp_pg": 18.28, "rec_fp": 18.28, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "0:andrew nembhard:41", "name": "Andrew Nembhard", "owner": "ouzben", "owner_idx": 0, "pos": "PG/SG", "team": "IND", "inj": "Healthy", "fp_pg": 18.07, "rec_fp": 17.0, "d_min": -1.0, "d_usg": 1.4, "rem_count": 2}, {"id": "4:ja morant:42", "name": "Ja Morant", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG/SG", "team": "POR", "inj": "Out", "fp_pg": 17.88, "rec_fp": 17.88, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "0:ajay mitchell:43", "name": "Ajay Mitchell", "owner": "ouzben", "owner_idx": 0, "pos": "PG/SF/SG", "team": "OKC", "inj": "Healthy", "fp_pg": 17.74, "rec_fp": 16.33, "d_min": 1.0, "d_usg": 3.3, "rem_count": 1}, {"id": "4:jrue holiday:44", "name": "Jrue Holiday", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG/SG", "team": "POR", "inj": "Healthy", "fp_pg": 17.53, "rec_fp": 21.0, "d_min": 2.9, "d_usg": 1.5, "rem_count": 2}, {"id": "8:daniss jenkins:45", "name": "Daniss Jenkins", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "PG/SG", "team": "DET", "inj": "Healthy", "fp_pg": 17.32, "rec_fp": 17.33, "d_min": 6.5, "d_usg": 0.7, "rem_count": 2}, {"id": "0:derrick white:46", "name": "Derrick White", "owner": "ouzben", "owner_idx": 0, "pos": "PG/SG", "team": "BOS", "inj": "Healthy", "fp_pg": 17.29, "rec_fp": 18.0, "d_min": 1.0, "d_usg": 2.9, "rem_count": 2}, {"id": "1:de'aaron fox:47", "name": "De'Aaron Fox", "owner": "dorukadam", "owner_idx": 1, "pos": "PG", "team": "SAS", "inj": "GTD", "fp_pg": 17.03, "rec_fp": 9.83, "d_min": -3.1, "d_usg": -4.2, "rem_count": 2}, {"id": "3:brayden burries:48", "name": "Brayden Burries", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PG/SG", "team": "MIL", "inj": "Healthy", "fp_pg": 15.0, "rec_fp": 19.33, "d_min": 2.6, "d_usg": 2.8, "rem_count": 2}, {"id": "4:jalen suggs:49", "name": "Jalen Suggs", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG", "team": "ORL", "inj": "Healthy", "fp_pg": 14.94, "rec_fp": 10.83, "d_min": -0.8, "d_usg": 1.2, "rem_count": 2}, {"id": "4:de'anthony melton:50", "name": "De'Anthony Melton", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG/SG", "team": "GSW", "inj": "Healthy", "fp_pg": 14.78, "rec_fp": 19.0, "d_min": 3.7, "d_usg": 1.6, "rem_count": 2}, {"id": "0:jared mccain:51", "name": "Jared McCain", "owner": "ouzben", "owner_idx": 0, "pos": "PG/SG", "team": "OKC", "inj": "Healthy", "fp_pg": 13.87, "rec_fp": 12.0, "d_min": 2.9, "d_usg": 0.5, "rem_count": 1}, {"id": "2:tre jones:52", "name": "Tre Jones", "owner": "Batkan", "owner_idx": 2, "pos": "PG/SF/SG", "team": "CHI", "inj": "Healthy", "fp_pg": 13.69, "rec_fp": 17.0, "d_min": 0.0, "d_usg": 3.6, "rem_count": 1}, {"id": "4:coby white:53", "name": "Coby White", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PG/SG", "team": "CHA", "inj": "Healthy", "fp_pg": 13.15, "rec_fp": 19.33, "d_min": 4.7, "d_usg": -2.2, "rem_count": 1}, {"id": "5:keaton wagler:54", "name": "Keaton Wagler", "owner": "Styx1234", "owner_idx": 5, "pos": "PG/SG", "team": "LAC", "inj": "Healthy", "fp_pg": 12.74, "rec_fp": 9.33, "d_min": -2.8, "d_usg": -3.8, "rem_count": 2}, {"id": "7:kevin porter jr.:55", "name": "Kevin Porter Jr.", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PG/SG", "team": "ORL", "inj": "Healthy", "fp_pg": 0.0, "rec_fp": null, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "3:deni avdija:56", "name": "Deni Avdija", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PF/SF/SG", "team": "POR", "inj": "Healthy", "fp_pg": 26.47, "rec_fp": 30.67, "d_min": 1.3, "d_usg": 0.2, "rem_count": 2}, {"id": "6:kawhi leonard:57", "name": "Kawhi Leonard", "owner": "chokomania76ers", "owner_idx": 6, "pos": "SF/SG", "team": "TOR", "inj": "Out", "fp_pg": 25.75, "rec_fp": 25.75, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "4:paul george:58", "name": "Paul George", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PF/SF/SG", "team": "BOS", "inj": "Healthy", "fp_pg": 24.47, "rec_fp": 26.33, "d_min": 4.7, "d_usg": 1.0, "rem_count": 2}, {"id": "7:cedric coward:59", "name": "Cedric Coward", "owner": "EkmekKafa", "owner_idx": 7, "pos": "SF/SG", "team": "MEM", "inj": "Healthy", "fp_pg": 22.86, "rec_fp": 21.83, "d_min": 0.0, "d_usg": 8.6, "rem_count": 2}, {"id": "1:ausar thompson:60", "name": "Ausar Thompson", "owner": "dorukadam", "owner_idx": 1, "pos": "SF/SG", "team": "DET", "inj": "Healthy", "fp_pg": 22.69, "rec_fp": 25.83, "d_min": 4.6, "d_usg": -4.4, "rem_count": 2}, {"id": "9:jaylen brown:61", "name": "Jaylen Brown", "owner": "stretcher20", "owner_idx": 9, "pos": "PF/SF/SG", "team": "PHI", "inj": "Out", "fp_pg": 22.44, "rec_fp": 20.83, "d_min": -10.1, "d_usg": -2.5, "rem_count": 2}, {"id": "8:rj barrett:62", "name": "RJ Barrett", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "PF/SF/SG", "team": "TOR", "inj": "Out", "fp_pg": 22.11, "rec_fp": 22.11, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "6:michael porter jr.:63", "name": "Michael Porter Jr.", "owner": "chokomania76ers", "owner_idx": 6, "pos": "PF/SF/SG", "team": "BKN", "inj": "Healthy", "fp_pg": 21.34, "rec_fp": 18.0, "d_min": 0.0, "d_usg": -2.8, "rem_count": 2}, {"id": "8:kyshawn george:64", "name": "Kyshawn George", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "SF/SG", "team": "WAS", "inj": "Healthy", "fp_pg": 20.53, "rec_fp": 23.33, "d_min": 2.2, "d_usg": 1.2, "rem_count": 1}, {"id": "7:brandon miller:65", "name": "Brandon Miller", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PF/SF/SG", "team": "CHA", "inj": "Healthy", "fp_pg": 19.9, "rec_fp": 22.83, "d_min": 2.8, "d_usg": -0.8, "rem_count": 1}, {"id": "0:christian braun:66", "name": "Christian Braun", "owner": "ouzben", "owner_idx": 0, "pos": "SF/SG", "team": "DEN", "inj": "Healthy", "fp_pg": 18.94, "rec_fp": 23.67, "d_min": -0.9, "d_usg": 0.3, "rem_count": 2}, {"id": "8:trey murphy iii:67", "name": "Trey Murphy III", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "SF/SG", "team": "NOP", "inj": "Healthy", "fp_pg": 18.73, "rec_fp": 21.33, "d_min": -0.7, "d_usg": -0.8, "rem_count": 2}, {"id": "7:zach lavine:68", "name": "Zach LaVine", "owner": "EkmekKafa", "owner_idx": 7, "pos": "SF/SG", "team": "SAC", "inj": "DTD", "fp_pg": 18.53, "rec_fp": 19.0, "d_min": -2.9, "d_usg": -0.9, "rem_count": 1}, {"id": "2:norman powell:69", "name": "Norman Powell", "owner": "Batkan", "owner_idx": 2, "pos": "SF/SG", "team": "CHI", "inj": "Out", "fp_pg": 18.19, "rec_fp": 18.19, "d_min": 0.0, "d_usg": 0.0, "rem_count": 1}, {"id": "3:josh hart:70", "name": "Josh Hart", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "SF/SG", "team": "NYK", "inj": "Healthy", "fp_pg": 17.83, "rec_fp": 24.33, "d_min": 5.6, "d_usg": 1.6, "rem_count": 2}, {"id": "2:devin vassell:71", "name": "Devin Vassell", "owner": "Batkan", "owner_idx": 2, "pos": "PF/SF/SG", "team": "SAS", "inj": "Healthy", "fp_pg": 16.97, "rec_fp": 18.17, "d_min": 1.8, "d_usg": 1.8, "rem_count": 2}, {"id": "5:brandon ingram:72", "name": "Brandon Ingram", "owner": "Styx1234", "owner_idx": 5, "pos": "PF/SF/SG", "team": "LAC", "inj": "Healthy", "fp_pg": 16.5, "rec_fp": 16.5, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "1:ja'kobe walter:73", "name": "Ja'Kobe Walter", "owner": "dorukadam", "owner_idx": 1, "pos": "SF/SG", "team": "TOR", "inj": "Healthy", "fp_pg": 15.76, "rec_fp": 19.33, "d_min": 3.7, "d_usg": 1.6, "rem_count": 2}, {"id": "0:jalen green:74", "name": "Jalen Green", "owner": "ouzben", "owner_idx": 0, "pos": "SF/SG", "team": "PHX", "inj": "Healthy", "fp_pg": 14.68, "rec_fp": 17.83, "d_min": 4.5, "d_usg": 0.4, "rem_count": 2}, {"id": "6:quentin grimes:75", "name": "Quentin Grimes", "owner": "chokomania76ers", "owner_idx": 6, "pos": "SF/SG", "team": "LAL", "inj": "Healthy", "fp_pg": 14.31, "rec_fp": 18.0, "d_min": 4.3, "d_usg": 4.1, "rem_count": 2}, {"id": "7:klay thompson:76", "name": "Klay Thompson", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PF/SF/SG", "team": "MIA", "inj": "Healthy", "fp_pg": 14.22, "rec_fp": 13.5, "d_min": 1.2, "d_usg": -3.8, "rem_count": 2}, {"id": "1:toumani camara:77", "name": "Toumani Camara", "owner": "dorukadam", "owner_idx": 1, "pos": "PF/SF/SG", "team": "POR", "inj": "Healthy", "fp_pg": 13.97, "rec_fp": 9.67, "d_min": 1.8, "d_usg": -2.0, "rem_count": 2}, {"id": "8:buddy hield:78", "name": "Buddy Hield", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "SG", "team": "CHI", "inj": "Healthy", "fp_pg": 11.91, "rec_fp": 21.83, "d_min": 12.2, "d_usg": 1.7, "rem_count": 1}, {"id": "3:demar derozan:79", "name": "DeMar DeRozan", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PF/SF/SG", "team": "DEN", "inj": "Healthy", "fp_pg": 10.0, "rec_fp": 8.33, "d_min": -3.1, "d_usg": 2.6, "rem_count": 2}, {"id": "5:jimmy butler iii:80", "name": "Jimmy Butler III", "owner": "Styx1234", "owner_idx": 5, "pos": "PF/SF/SG", "team": "GSW", "inj": "Out", "fp_pg": 0.0, "rec_fp": null, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "9:kon knueppel:81", "name": "Kon Knueppel", "owner": "stretcher20", "owner_idx": 9, "pos": "SF/SG", "team": "CHA", "inj": "Out", "fp_pg": -0.5, "rec_fp": -0.5, "d_min": 0.0, "d_usg": 0.0, "rem_count": 1}, {"id": "9:jayson tatum:82", "name": "Jayson Tatum", "owner": "stretcher20", "owner_idx": 9, "pos": "PF/SF", "team": "BOS", "inj": "Healthy", "fp_pg": 28.62, "rec_fp": 30.17, "d_min": 3.1, "d_usg": 2.4, "rem_count": 2}, {"id": "0:scottie barnes:83", "name": "Scottie Barnes", "owner": "ouzben", "owner_idx": 0, "pos": "PF/SF", "team": "TOR", "inj": "Healthy", "fp_pg": 27.96, "rec_fp": 27.83, "d_min": 3.4, "d_usg": 0.1, "rem_count": 2}, {"id": "4:franz wagner:84", "name": "Franz Wagner", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "PF/SF", "team": "ORL", "inj": "Healthy", "fp_pg": 27.53, "rec_fp": 26.5, "d_min": -1.1, "d_usg": 1.3, "rem_count": 2}, {"id": "2:jalen johnson:85", "name": "Jalen Johnson", "owner": "Batkan", "owner_idx": 2, "pos": "PF/SF", "team": "ATL", "inj": "Healthy", "fp_pg": 26.86, "rec_fp": 26.33, "d_min": -0.7, "d_usg": -2.4, "rem_count": 2}, {"id": "8:jaden mcdaniels:86", "name": "Jaden McDaniels", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "PF/SF", "team": "MIN", "inj": "Healthy", "fp_pg": 22.97, "rec_fp": 32.0, "d_min": 1.4, "d_usg": 4.6, "rem_count": 2}, {"id": "5:yaxel lendeborg:87", "name": "Yaxel Lendeborg", "owner": "Styx1234", "owner_idx": 5, "pos": "PF/SF", "team": "GSW", "inj": "Healthy", "fp_pg": 22.08, "rec_fp": 20.0, "d_min": 1.0, "d_usg": -4.8, "rem_count": 2}, {"id": "6:caleb wilson:88", "name": "Caleb Wilson", "owner": "chokomania76ers", "owner_idx": 6, "pos": "PF/SF", "team": "CHI", "inj": "Out", "fp_pg": 21.7, "rec_fp": 21.7, "d_min": 0.0, "d_usg": 0.0, "rem_count": 1}, {"id": "1:zion williamson:89", "name": "Zion Williamson", "owner": "dorukadam", "owner_idx": 1, "pos": "PF/SF", "team": "NOP", "inj": "Healthy", "fp_pg": 21.47, "rec_fp": 18.83, "d_min": 5.3, "d_usg": 2.3, "rem_count": 2}, {"id": "2:miles bridges:90", "name": "Miles Bridges", "owner": "Batkan", "owner_idx": 2, "pos": "PF/SF", "team": "PHX", "inj": "Healthy", "fp_pg": 21.44, "rec_fp": 21.83, "d_min": -0.5, "d_usg": -0.7, "rem_count": 2}, {"id": "7:lauri markkanen:91", "name": "Lauri Markkanen", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PF/SF", "team": "UTA", "inj": "Out", "fp_pg": 21.19, "rec_fp": 21.19, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "0:kevin durant:92", "name": "Kevin Durant", "owner": "ouzben", "owner_idx": 0, "pos": "PF/SF", "team": "HOU", "inj": "Healthy", "fp_pg": 20.95, "rec_fp": 22.5, "d_min": 0.3, "d_usg": -0.3, "rem_count": 1}, {"id": "3:aj dybantsa:93", "name": "AJ Dybantsa", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PF/SF", "team": "WAS", "inj": "Healthy", "fp_pg": 20.17, "rec_fp": 26.0, "d_min": 2.4, "d_usg": 0.2, "rem_count": 1}, {"id": "3:og anunoby:94", "name": "OG Anunoby", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PF/SF", "team": "NYK", "inj": "GTD", "fp_pg": 18.53, "rec_fp": 18.53, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "9:p.j. washington:95", "name": "P.J. Washington", "owner": "stretcher20", "owner_idx": 9, "pos": "C/PF/SF", "team": "DAL", "inj": "Healthy", "fp_pg": 18.34, "rec_fp": 19.83, "d_min": -5.8, "d_usg": -1.3, "rem_count": 1}, {"id": "3:ace bailey:96", "name": "Ace Bailey", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PF/SF", "team": "UTA", "inj": "Healthy", "fp_pg": 17.89, "rec_fp": 16.17, "d_min": -0.3, "d_usg": 3.0, "rem_count": 2}, {"id": "2:saddiq bey:97", "name": "Saddiq Bey", "owner": "Batkan", "owner_idx": 2, "pos": "PF/SF", "team": "NOP", "inj": "Healthy", "fp_pg": 17.87, "rec_fp": 17.33, "d_min": 5.9, "d_usg": -1.8, "rem_count": 2}, {"id": "1:jonathan kuminga:98", "name": "Jonathan Kuminga", "owner": "dorukadam", "owner_idx": 1, "pos": "PF/SF", "team": "MIN", "inj": "Healthy", "fp_pg": 17.31, "rec_fp": 13.83, "d_min": 1.0, "d_usg": 1.3, "rem_count": 2}, {"id": "5:rui hachimura:99", "name": "Rui Hachimura", "owner": "Styx1234", "owner_idx": 5, "pos": "PF/SF", "team": "LAC", "inj": "Healthy", "fp_pg": 17.17, "rec_fp": 19.83, "d_min": 2.1, "d_usg": -1.3, "rem_count": 2}, {"id": "9:peyton watson:100", "name": "Peyton Watson", "owner": "stretcher20", "owner_idx": 9, "pos": "PF/SF", "team": "CLE", "inj": "Healthy", "fp_pg": 16.83, "rec_fp": 21.17, "d_min": 0.5, "d_usg": -4.2, "rem_count": 1}, {"id": "7:matas buzelis:101", "name": "Matas Buzelis", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PF/SF", "team": "CHI", "inj": "Healthy", "fp_pg": 15.97, "rec_fp": 19.0, "d_min": 4.8, "d_usg": 0.5, "rem_count": 1}, {"id": "7:de'andre hunter:102", "name": "De'Andre Hunter", "owner": "EkmekKafa", "owner_idx": 7, "pos": "PF/SF", "team": "SAC", "inj": "Healthy", "fp_pg": 15.84, "rec_fp": 21.67, "d_min": 5.1, "d_usg": -2.5, "rem_count": 1}, {"id": "3:keegan murray:103", "name": "Keegan Murray", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "PF/SF", "team": "SAC", "inj": "Healthy", "fp_pg": 14.77, "rec_fp": 15.17, "d_min": 8.1, "d_usg": 1.6, "rem_count": 1}, {"id": "8:giannis antetokounmpo:104", "name": "Giannis Antetokounmpo", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "C/PF", "team": "MIA", "inj": "GTD", "fp_pg": 34.72, "rec_fp": 36.5, "d_min": 1.8, "d_usg": -1.5, "rem_count": 2}, {"id": "1:karl-anthony towns:105", "name": "Karl-Anthony Towns", "owner": "dorukadam", "owner_idx": 1, "pos": "C/PF", "team": "NYK", "inj": "GTD", "fp_pg": 31.29, "rec_fp": 34.5, "d_min": -1.5, "d_usg": -2.9, "rem_count": 2}, {"id": "2:alperen şengün:106", "name": "Alperen Şengün", "owner": "Batkan", "owner_idx": 2, "pos": "C/PF", "team": "HOU", "inj": "Healthy", "fp_pg": 29.91, "rec_fp": 29.91, "d_min": 0.0, "d_usg": 0.0, "rem_count": 1}, {"id": "5:anthony davis:107", "name": "Anthony Davis", "owner": "Styx1234", "owner_idx": 5, "pos": "C/PF", "team": "WAS", "inj": "Healthy", "fp_pg": 28.56, "rec_fp": 29.33, "d_min": 0.4, "d_usg": 2.6, "rem_count": 1}, {"id": "2:paolo banchero:108", "name": "Paolo Banchero", "owner": "Batkan", "owner_idx": 2, "pos": "PF", "team": "ORL", "inj": "Out", "fp_pg": 26.5, "rec_fp": 26.5, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "0:bam adebayo:109", "name": "Bam Adebayo", "owner": "ouzben", "owner_idx": 0, "pos": "C/PF", "team": "MIA", "inj": "Healthy", "fp_pg": 26.38, "rec_fp": 30.5, "d_min": 1.4, "d_usg": 2.1, "rem_count": 2}, {"id": "7:domantas sabonis:110", "name": "Domantas Sabonis", "owner": "EkmekKafa", "owner_idx": 7, "pos": "C/PF", "team": "SAC", "inj": "Healthy", "fp_pg": 26.0, "rec_fp": 27.17, "d_min": -0.5, "d_usg": 4.1, "rem_count": 1}, {"id": "6:cameron boozer:111", "name": "Cameron Boozer", "owner": "chokomania76ers", "owner_idx": 6, "pos": "C/PF", "team": "MEM", "inj": "Out", "fp_pg": 24.44, "rec_fp": 24.44, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "0:chet holmgren:112", "name": "Chet Holmgren", "owner": "ouzben", "owner_idx": 0, "pos": "C/PF", "team": "OKC", "inj": "Out", "fp_pg": 23.0, "rec_fp": 23.0, "d_min": 0.0, "d_usg": 0.0, "rem_count": 1}, {"id": "4:evan mobley:113", "name": "Evan Mobley", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "C/PF", "team": "CLE", "inj": "Out", "fp_pg": 22.83, "rec_fp": 22.83, "d_min": 0.0, "d_usg": 0.0, "rem_count": 1}, {"id": "6:pascal siakam:114", "name": "Pascal Siakam", "owner": "chokomania76ers", "owner_idx": 6, "pos": "C/PF", "team": "IND", "inj": "Healthy", "fp_pg": 22.59, "rec_fp": 21.5, "d_min": 0.4, "d_usg": -0.5, "rem_count": 2}, {"id": "4:naz reid:115", "name": "Naz Reid", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "C/PF", "team": "CHA", "inj": "Healthy", "fp_pg": 21.85, "rec_fp": 21.17, "d_min": 6.0, "d_usg": -0.3, "rem_count": 1}, {"id": "0:julius randle:116", "name": "Julius Randle", "owner": "ouzben", "owner_idx": 0, "pos": "C/PF", "team": "BKN", "inj": "Healthy", "fp_pg": 21.5, "rec_fp": 24.5, "d_min": 4.3, "d_usg": 0.4, "rem_count": 2}, {"id": "1:onyeka okongwu:117", "name": "Onyeka Okongwu", "owner": "dorukadam", "owner_idx": 1, "pos": "C/PF", "team": "ATL", "inj": "Healthy", "fp_pg": 21.35, "rec_fp": 19.0, "d_min": 2.2, "d_usg": 3.7, "rem_count": 2}, {"id": "2:jalen smith:118", "name": "Jalen Smith", "owner": "Batkan", "owner_idx": 2, "pos": "C/PF", "team": "CHI", "inj": "DTD", "fp_pg": 20.6, "rec_fp": 20.33, "d_min": 4.1, "d_usg": -2.9, "rem_count": 1}, {"id": "1:jabari smith jr.:119", "name": "Jabari Smith Jr.", "owner": "dorukadam", "owner_idx": 1, "pos": "C/PF", "team": "HOU", "inj": "Healthy", "fp_pg": 19.11, "rec_fp": 16.17, "d_min": -2.1, "d_usg": -1.2, "rem_count": 1}, {"id": "1:paul reed:120", "name": "Paul Reed", "owner": "dorukadam", "owner_idx": 1, "pos": "C/PF", "team": "DET", "inj": "Healthy", "fp_pg": 18.03, "rec_fp": 16.83, "d_min": -0.5, "d_usg": -0.2, "rem_count": 2}, {"id": "8:alex sarr:121", "name": "Alex Sarr", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "C/PF", "team": "WAS", "inj": "Healthy", "fp_pg": 17.5, "rec_fp": 12.67, "d_min": -3.1, "d_usg": -5.4, "rem_count": 1}, {"id": "8:jaren jackson jr.:122", "name": "Jaren Jackson Jr.", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "C/PF", "team": "UTA", "inj": "Out", "fp_pg": 17.0, "rec_fp": 17.0, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "6:derik queen:123", "name": "Derik Queen", "owner": "chokomania76ers", "owner_idx": 6, "pos": "C/PF", "team": "NOP", "inj": "Healthy", "fp_pg": 16.61, "rec_fp": 17.83, "d_min": 2.6, "d_usg": 2.7, "rem_count": 2}, {"id": "7:aday mara:124", "name": "Aday Mara", "owner": "EkmekKafa", "owner_idx": 7, "pos": "C/PF", "team": "OKC", "inj": "DTD", "fp_pg": 16.28, "rec_fp": 16.28, "d_min": 0.0, "d_usg": 0.0, "rem_count": 1}, {"id": "5:jaxson hayes:125", "name": "Jaxson Hayes", "owner": "Styx1234", "owner_idx": 5, "pos": "C/PF", "team": "UTA", "inj": "GTD", "fp_pg": 15.33, "rec_fp": 15.67, "d_min": -3.5, "d_usg": 5.4, "rem_count": 2}, {"id": "9:kel'el ware:126", "name": "Kel'el Ware", "owner": "stretcher20", "owner_idx": 9, "pos": "C/PF", "team": "MIL", "inj": "Healthy", "fp_pg": 15.21, "rec_fp": 19.33, "d_min": 3.2, "d_usg": -6.3, "rem_count": 2}, {"id": "1:precious achiuwa:127", "name": "Precious Achiuwa", "owner": "dorukadam", "owner_idx": 1, "pos": "C/PF", "team": "SAC", "inj": "Healthy", "fp_pg": 14.47, "rec_fp": 11.0, "d_min": -6.6, "d_usg": 1.8, "rem_count": 1}, {"id": "2:john collins:128", "name": "John Collins", "owner": "Batkan", "owner_idx": 2, "pos": "C/PF", "team": "DET", "inj": "Healthy", "fp_pg": 14.41, "rec_fp": 13.5, "d_min": -3.2, "d_usg": -0.4, "rem_count": 2}, {"id": "3:collin murray-boyles:129", "name": "Collin Murray-Boyles", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "C/PF", "team": "TOR", "inj": "Healthy", "fp_pg": 14.23, "rec_fp": 11.5, "d_min": -9.2, "d_usg": 3.9, "rem_count": 2}, {"id": "6:victor wembanyama:130", "name": "Victor Wembanyama", "owner": "chokomania76ers", "owner_idx": 6, "pos": "C", "team": "SAS", "inj": "Healthy", "fp_pg": 40.94, "rec_fp": 46.33, "d_min": 2.8, "d_usg": 10.3, "rem_count": 2}, {"id": "7:nikola jokić:131", "name": "Nikola Jokić", "owner": "EkmekKafa", "owner_idx": 7, "pos": "C", "team": "DEN", "inj": "Healthy", "fp_pg": 35.81, "rec_fp": 33.17, "d_min": 0.6, "d_usg": 0.0, "rem_count": 2}, {"id": "8:walker kessler:132", "name": "Walker Kessler", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "C", "team": "LAL", "inj": "Healthy", "fp_pg": 25.21, "rec_fp": 20.67, "d_min": 1.2, "d_usg": -1.0, "rem_count": 2}, {"id": "4:joel embiid:133", "name": "Joel Embiid", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "C", "team": "PHI", "inj": "GTD", "fp_pg": 25.0, "rec_fp": 33.83, "d_min": 1.7, "d_usg": 2.0, "rem_count": 2}, {"id": "2:donovan clingan:134", "name": "Donovan Clingan", "owner": "Batkan", "owner_idx": 2, "pos": "C", "team": "POR", "inj": "Healthy", "fp_pg": 23.44, "rec_fp": 27.0, "d_min": 1.0, "d_usg": -1.6, "rem_count": 2}, {"id": "5:isaiah hartenstein:135", "name": "Isaiah Hartenstein", "owner": "Styx1234", "owner_idx": 5, "pos": "C", "team": "OKC", "inj": "Healthy", "fp_pg": 20.55, "rec_fp": 21.0, "d_min": 2.3, "d_usg": 0.3, "rem_count": 1}, {"id": "9:moussa diabaté:136", "name": "Moussa Diabaté", "owner": "stretcher20", "owner_idx": 9, "pos": "C", "team": "CHA", "inj": "Healthy", "fp_pg": 20.43, "rec_fp": 24.5, "d_min": 4.1, "d_usg": 2.1, "rem_count": 1}, {"id": "4:day'ron sharpe:137", "name": "Day'Ron Sharpe", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "C", "team": "BKN", "inj": "Healthy", "fp_pg": 19.47, "rec_fp": 25.83, "d_min": 3.5, "d_usg": -1.8, "rem_count": 2}, {"id": "4:wendell carter jr.:138", "name": "Wendell Carter Jr.", "owner": "TEROREHAYIR", "owner_idx": 4, "pos": "C", "team": "ORL", "inj": "Healthy", "fp_pg": 19.18, "rec_fp": 19.33, "d_min": 0.5, "d_usg": -2.6, "rem_count": 2}, {"id": "3:jarrett allen:139", "name": "Jarrett Allen", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "C", "team": "CLE", "inj": "Healthy", "fp_pg": 19.09, "rec_fp": 14.33, "d_min": 3.3, "d_usg": -3.6, "rem_count": 1}, {"id": "3:jalen duren:140", "name": "Jalen Duren", "owner": "07koftepiyaz07", "owner_idx": 3, "pos": "C", "team": "DET", "inj": "Out", "fp_pg": 19.0, "rec_fp": 19.0, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "9:rudy gobert:141", "name": "Rudy Gobert", "owner": "stretcher20", "owner_idx": 9, "pos": "C", "team": "MIN", "inj": "Healthy", "fp_pg": 18.0, "rec_fp": 18.5, "d_min": 0.7, "d_usg": -2.9, "rem_count": 2}, {"id": "6:myles turner:142", "name": "Myles Turner", "owner": "chokomania76ers", "owner_idx": 6, "pos": "C", "team": "MIL", "inj": "Healthy", "fp_pg": 17.65, "rec_fp": 22.0, "d_min": 0.1, "d_usg": 2.7, "rem_count": 2}, {"id": "9:yves missi:143", "name": "Yves Missi", "owner": "stretcher20", "owner_idx": 9, "pos": "C", "team": "NOP", "inj": "Healthy", "fp_pg": 17.44, "rec_fp": 15.5, "d_min": 3.9, "d_usg": -1.5, "rem_count": 2}, {"id": "8:ivica zubac:144", "name": "Ivica Zubac", "owner": "goldenstein3 [BEN", "owner_idx": 8, "pos": "C", "team": "IND", "inj": "Healthy", "fp_pg": 17.27, "rec_fp": 22.5, "d_min": 3.7, "d_usg": 1.3, "rem_count": 2}, {"id": "0:neemias queta:145", "name": "Neemias Queta", "owner": "ouzben", "owner_idx": 0, "pos": "C", "team": "BOS", "inj": "Healthy", "fp_pg": 16.35, "rec_fp": 17.83, "d_min": 4.7, "d_usg": 1.6, "rem_count": 2}, {"id": "1:zach edey:146", "name": "Zach Edey", "owner": "dorukadam", "owner_idx": 1, "pos": "C", "team": "MEM", "inj": "GTD", "fp_pg": 14.33, "rec_fp": 12.83, "d_min": -2.0, "d_usg": -4.5, "rem_count": 2}, {"id": "5:khaman maluach:147", "name": "Khaman Maluach", "owner": "Styx1234", "owner_idx": 5, "pos": "C", "team": "PHX", "inj": "Healthy", "fp_pg": 12.03, "rec_fp": 12.5, "d_min": 0.9, "d_usg": 1.1, "rem_count": 2}, {"id": "9:jusuf nurkić:148", "name": "Jusuf Nurkić", "owner": "stretcher20", "owner_idx": 9, "pos": "C", "team": "UTA", "inj": "GTD", "fp_pg": 0.0, "rec_fp": null, "d_min": 0.0, "d_usg": 0.0, "rem_count": 2}, {"id": "7:0:149", "name": "0", "owner": "EkmekKafa", "owner_idx": 7, "pos": "-", "team": "FA", "inj": "Healthy", "fp_pg": 0.0, "rec_fp": null, "d_min": 0.0, "d_usg": 0.0, "rem_count": 0}];
+      const OWNERS = ["ouzben", "dorukadam", "Batkan", "07koftepiyaz07", "TEROREHAYIR", "Styx1234", "chokomania76ers", "EkmekKafa", "goldenstein3 [BEN", "stretcher20"];
+      const DEFAULT_IDX = 8;
+
+      let pickedA = new Set();
+      let pickedB = new Set();
+
+      const teamASelect = document.getElementById("teamASelect");
+      const teamBSelect = document.getElementById("teamBSelect");
+      const searchA = document.getElementById("searchA");
+      const searchB = document.getElementById("searchB");
+      const poolA = document.getElementById("poolA");
+      const poolB = document.getElementById("poolB");
+      const pickedAEl = document.getElementById("pickedA");
+      const pickedBEl = document.getElementById("pickedB");
+
+      function clamp(val, min, max) {
+        return Math.max(min, Math.min(max, val));
+      }
+
+      function healthFactor(inj) {
+        const low = (inj || "Healthy").trim().toLowerCase();
+        if (low === "healthy") return 1.0;
+        if (low === "out" || low === "o" || low.startsWith("out") || low.split(/\s+/).includes("out")) {
+          return 0.62;
+        }
+        return 0.88;
+      }
+
+      function calcPlayerTV(p) {
+        const seasFp = Number(p.fp_pg || 0);
+        const recFp = Number(p.rec_fp ?? seasFp);
+        const baseFp = (0.60 * recFp) + (0.40 * seasFp);
+
+        const remGames = Number(p.rem_count || 0);
+        const schedFactor = clamp(1 + 0.06 * (remGames - 3), 0.82, 1.18);
+
+        const dMin = Number(p.d_min || 0);
+        const dUsg = Number(p.d_usg || 0);
+        const trendFactor = clamp(1 + (0.015 * dMin) + (0.01 * dUsg), 0.90, 1.12);
+
+        const hpFactor = healthFactor(p.inj);
+        const starBonus = baseFp >= 42 ? 1.06 : (baseFp >= 32 ? 1.03 : 1.0);
+
+        return Number((baseFp * schedFactor * trendFactor * hpFactor * starBonus).toFixed(1));
+      }
+
+      function populateTeamSelects() {
+        teamASelect.innerHTML = '<option value="ALL">Tum Lig Oyuncular</option>';
+        teamBSelect.innerHTML = '<option value="ALL">Tum Lig Oyuncular</option>';
+
+        OWNERS.forEach((ow, idx) => {
+          const optA = document.createElement("option");
+          optA.value = String(idx);
+          optA.textContent = idx === DEFAULT_IDX ? `${ow} (Benim)` : ow;
+          teamASelect.appendChild(optA);
+
+          const optB = document.createElement("option");
+          optB.value = String(idx);
+          optB.textContent = idx === DEFAULT_IDX ? `${ow} (Benim)` : ow;
+          teamBSelect.appendChild(optB);
+        });
+
+        teamASelect.value = OWNERS.length ? String(DEFAULT_IDX) : "ALL";
+        const secondIdx = OWNERS.length > 1 ? (DEFAULT_IDX === 0 ? 1 : 0) : -1;
+        teamBSelect.value = secondIdx >= 0 ? String(secondIdx) : "ALL";
+      }
+
+      function renderPool(side) {
+        const isA = side === "A";
+        const selVal = (isA ? teamASelect.value : teamBSelect.value) || "ALL";
+        const q = ((isA ? searchA.value : searchB.value) || "").trim().toLowerCase();
+        const pickedSet = isA ? pickedA : pickedB;
+        const container = isA ? poolA : poolB;
+
+        const filtered = PLAYERS.filter((p) => {
+          const ownerOk = selVal === "ALL" || String(p.owner_idx) === selVal;
+          if (!ownerOk) return false;
+          if (!q) return true;
+          return (
+            (p.name || "").toLowerCase().includes(q) ||
+            (p.pos || "").toLowerCase().includes(q) ||
+            (p.team || "").toLowerCase().includes(q)
+          );
+        });
+
+        container.innerHTML = "";
+        if (!filtered.length) {
+          container.innerHTML = '<div class="empty-msg">Eslesen oyuncu bulunamadi.</div>';
+          return;
+        }
+
+        filtered.forEach((p) => {
+          const tv = calcPlayerTV(p);
+          const already = pickedSet.has(p.id);
+          const row = document.createElement("div");
+          row.className = "pool-row";
+          row.innerHTML = `
+            <div>
+              <strong>${p.name}</strong> <span class="pool-meta">(${p.pos} · ${p.team} · ${p.inj})</span>
+              <div class="pool-meta">FP/G: ${Number(p.fp_pg || 0).toFixed(1)} · Yakin: ${Number(p.rec_fp ?? p.fp_pg ?? 0).toFixed(1)} · Kalan: ${p.rem_count || 0} mac</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong class="s-accent">${tv.toFixed(1)}</strong>
+              <button type="button" class="btn-add" ${already ? "disabled" : ""}>${already ? "Eklendi" : "+ Ekle"}</button>
+            </div>
+          `;
+          const btn = row.querySelector("button");
+          btn.addEventListener("click", () => {
+            if (isA) pickedA.add(p.id);
+            else pickedB.add(p.id);
+            refreshAll();
+          });
+          container.appendChild(row);
+        });
+      }
+
+      function renderPicked(side) {
+        const isA = side === "A";
+        const pickedSet = isA ? pickedA : pickedB;
+        const container = isA ? pickedAEl : pickedBEl;
+        const items = PLAYERS.filter((p) => pickedSet.has(p.id));
+
+        container.innerHTML = "";
+        if (!items.length) {
+          container.innerHTML = '<div class="empty-msg">Henuz oyuncu secilmedi.</div>';
+          return;
+        }
+
+        items.forEach((p) => {
+          const tv = calcPlayerTV(p);
+          const row = document.createElement("div");
+          row.className = "pool-row";
+          row.innerHTML = `
+            <div>
+              <strong>${p.name}</strong> <span class="pool-meta">(${p.pos} · ${p.team})</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <strong class="s-accent">${tv.toFixed(1)} TV</strong>
+              <button type="button" class="btn-remove">Cikar</button>
+            </div>
+          `;
+          row.querySelector("button").addEventListener("click", () => {
+            pickedSet.delete(p.id);
+            refreshAll();
+          });
+          container.appendChild(row);
+        });
+      }
+
+      function updateVerdict() {
+        const listA = PLAYERS.filter((p) => pickedA.has(p.id));
+        const listB = PLAYERS.filter((p) => pickedB.has(p.id));
+
+        const rawA = listA.reduce((acc, p) => acc + calcPlayerTV(p), 0);
+        const rawB = listB.reduce((acc, p) => acc + calcPlayerTV(p), 0);
+
+        const slotDelta = listB.length - listA.length;
+        const gainA = Number((rawB + (slotDelta > 0 ? slotDelta * 1.5 : 0)).toFixed(1));
+        const gainB = Number((rawA + (slotDelta < 0 ? Math.abs(slotDelta) * 1.5 : 0)).toFixed(1));
+
+        document.getElementById("valA").textContent = gainA.toFixed(1);
+        document.getElementById("subA").textContent = `${listB.length} oyuncu geliyor`;
+        document.getElementById("valB").textContent = gainB.toFixed(1);
+        document.getElementById("subB").textContent = `${listA.length} oyuncu geliyor`;
+
+        const verdictTitle = document.getElementById("verdictTitle");
+        const verdictSub = document.getElementById("verdictSub");
+        const valDiff = document.getElementById("valDiff");
+        const subDiff = document.getElementById("subDiff");
+
+        if (!listA.length && !listB.length) {
+          verdictTitle.textContent = "Oyuncu Secin";
+          verdictSub.textContent = "Her iki taraftan oyuncu ekleyerek dengeli olup olmadigini test edin.";
+          valDiff.textContent = "0.0 (0.0%)";
+          valDiff.className = "v-num";
+          subDiff.textContent = "Esit";
+          return;
+        }
+
+        const diff = Number((gainA - gainB).toFixed(1));
+        const maxVal = Math.max(gainA, gainB, 1);
+        const pct = (Math.abs(diff) / maxVal) * 100;
+
+        valDiff.textContent = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)} (${pct.toFixed(1)}%)`;
+
+        if (pct <= 7.0) {
+          verdictTitle.textContent = "Dengeli Takas (Fair)";
+          verdictTitle.className = "v-title s-ok";
+          valDiff.className = "v-num s-ok";
+          verdictSub.textContent = "Iki tarafin aldigi toplam deger birbirine cok yakin.";
+          subDiff.textContent = "Dengeli aralik (<= %7)";
+        } else if (diff > 0) {
+          verdictTitle.textContent = pct <= 18.0 ? "Takim A Icin Hafif Avantajli" : "Takim A Acik Ara Kazancili";
+          verdictTitle.className = "v-title s-accent";
+          valDiff.className = "v-num s-accent";
+          verdictSub.textContent = `Takim A, Takim B'ye gore +${diff.toFixed(1)} TV daha fazla deger aliyor.`;
+          subDiff.textContent = "Avantaj Takim A'da";
+        } else {
+          verdictTitle.textContent = pct <= 18.0 ? "Takim B Icin Hafif Avantajli" : "Takim B Acik Ara Kazancili";
+          verdictTitle.className = "v-title s-warn";
+          valDiff.className = "v-num s-warn";
+          verdictSub.textContent = `Takim B, Takim A'ya gore +${Math.abs(diff).toFixed(1)} TV daha fazla deger aliyor.`;
+          subDiff.textContent = "Avantaj Takim B'de";
+        }
+      }
+
+      function refreshAll() {
+        renderPool("A");
+        renderPool("B");
+        renderPicked("A");
+        renderPicked("B");
+        updateVerdict();
+      }
+
+      teamASelect.addEventListener("change", () => renderPool("A"));
+      teamBSelect.addEventListener("change", () => renderPool("B"));
+      searchA.addEventListener("input", () => renderPool("A"));
+      searchB.addEventListener("input", () => renderPool("B"));
+      document.getElementById("clearA").addEventListener("click", () => {
+        pickedA.clear();
+        refreshAll();
+      });
+      document.getElementById("clearB").addEventListener("click", () => {
+        pickedB.clear();
+        refreshAll();
+      });
+
+      populateTeamSelects();
+      refreshAll();
+    })();
+  </script>
+</body>
+</html>
