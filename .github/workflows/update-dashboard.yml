@@ -35,5 +35,13 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A dashboard.html trade_calculator.html power_ranking.html
-          git add --ignore-errors box_cache.json trends_cache.json
-          git diff --staged --quiet || (git commit -m "chore: update NBA fantasy dashboard" && git push)
+          for f in box_cache.json trends_cache.json; do
+            if [ -e "$f" ]; then
+              git add "$f"
+            fi
+          done
+          git diff --staged --quiet || (
+            git commit -m "chore: update NBA fantasy dashboard"
+            git pull --rebase origin main
+            git push
+          )
