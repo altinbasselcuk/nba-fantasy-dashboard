@@ -1,0 +1,38 @@
+name: Update NBA Fantasy Dashboard
+
+on:
+  schedule:
+    # Her gun 07:00 UTC = Turkiye saati (UTC+3) ile 10:00
+    - cron: "0 7 * * *"
+  workflow_dispatch:
+    # Actions sekmesinden tek tikla manuel calistirmak icin
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install "mcp<2" nba_api pandas
+
+      - name: Generate HTML files
+        run: python dashboard.py
+
+      - name: Commit and push updated HTML files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add dashboard.html trade_calculator.html power_ranking.html
+          git diff --staged --quiet || (git commit -m "chore: update NBA fantasy dashboard" && git push)
